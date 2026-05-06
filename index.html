@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>PRO PANEL V3</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js"></script>
+
+<!-- Chart -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body{margin:0;font-family:Arial;display:flex;background:#0f172a;color:white}
+.sidebar{width:220px;background:#020617;padding:20px}
+.sidebar div{margin:15px 0;cursor:pointer}
+.main{flex:1;padding:20px}
+.card{background:#1e293b;padding:20px;border-radius:15px;margin:10px}
+button{background:#22c55e;border:none;padding:10px;margin:5px}
+input{padding:10px;margin:5px}
+</style>
+</head>
+
+<body>
+
+<div class="sidebar">
+  <h2>PANEL</h2>
+  <div onclick="show('dashboard')">Dashboard</div>
+  <div onclick="show('users')">Users</div>
+  <div onclick="logout()">Logout</div>
+</div>
+
+<div class="main">
+
+<!-- LOGIN -->
+<div id="login">
+  <h2>Login / Register</h2>
+  <input id="email" placeholder="email"><br>
+  <input id="pass" type="password" placeholder="password"><br>
+  <button onclick="register()">Register</button>
+  <button onclick="login()">Login</button>
+  <p id="msg"></p>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" style="display:none;">
+  <h1>Dashboard</h1>
+  <div class="card">Users: <b id="count">0</b></div>
+  <canvas id="chart"></canvas>
+</div>
+
+<!-- USERS -->
+<div id="users" style="display:none;">
+  <h1>Users</h1>
+  <input id="name" placeholder="username">
+  <button onclick="addUser()">Add</button>
+  <ul id="list"></ul>
+</div>
+
+</div>
+
+<script>
+// 🔥 CONFIG (O'ZINGNIKINI QO'Y)
+const firebaseConfig = {
+  apiKey: "API_KEY",
+  authDomain: "PROJECT.firebaseapp.com",
+  databaseURL: "https://PROJECT-default-rtdb.firebaseio.com",
+  projectId: "PROJECT",
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.database();
+
+// NAV
+function show(p){
+  document.getElementById('dashboard').style.display='none';
+  document.getElementById('users').style.display='none';
+  document.getElementById(p).style.display='block';
+}
+
+// AUTH
+function register(){
+  let e = email.value;
+  let p = pass.value;
+  auth.createUserWithEmailAndPassword(e,p)
+  .then(()=>msg.innerText="Registered ✅")
+  .catch(err=>msg.innerText=err.message);
+}
+
+function login(){
+  auth.signInWithEmailAndPassword(email.value,pass.value)
+  .then(()=>{
+    document.getElementById('login').style.display='none';
+    show('dashboard');
+  })
+  .catch(err=>msg.innerText=err.message);
+}
+
+function logout(){
+  auth.signOut();
+  location.reload();
+}
+
+// ADD USER
+function addUser(){
+  if(!name.value) return;
+  db.ref("users").push({
+    name: name.value,
+    time: Date.now()
+  });
+}
+
+// DELETE USER
+function deleteUser(id){
+  db.ref("users/"+id).remove();
+}
+
+// REALTIME
+let chart;
+
+db.ref("users").on("value",(snap)=>{
+  let data = snap.val();
+  list.innerHTML="";
+  let count=0;
+  let dates={};
+
+  for(let id in data){
+    count++;
+
+    let li=document.createElement('li');
+    li.innerHTML = data[id].name + 
+    ` <button onclick="deleteUser('${id}')">X</button>`;
+    list.appendChild(li);
+
+    let d = new Date(data[id].time).toLocaleDateString();
+    dates[d]=(dates[d]||0)+1;
+  }
+
+  countEl = document.getElementById('count');
+  if(countEl) countEl.innerText=count;
+
+  // CHART
+  let labels = Object.keys(dates);
+  let values = Object.values(dates);
+
+  if(chart) chart.destroy();
+
+  chart = new Chart(document.getElementById('chart'), {
+    type:'line',
+    data:{
+      labels:labels,
+      datasets:[{label:'Users',data:values}]
+    }
+  });
+});
+</script>
+
+</body>
+</html>
